@@ -22,8 +22,8 @@ An invoice with a Bill of Lading weight mismatch (`>5%`) and offshore shell juri
 
 1. [01-problem-definition.md](docs/01-problem-definition.md) — Target operator context, where existing factoring workflows break, concrete failure modes (including 2025–2026 double-pledging & phantom-cargo precedents).
 2. [02-system-context.md](docs/02-system-context.md) — Actors, external system boundaries, and `CH` vs. `DE` regulatory/legal perimeter.
-3. [03-prototype-scope-and-approach.md](docs/03-prototype-scope-and-approach.md) — Engineering brief, Build/Mock/Cut scope decisions (GL deferred to v2 via `DomainEvent` contract), and architectural rules.
-4. [04-prototype-spec.md](docs/04-prototype-spec.md) — Domain entities (`Invoice` intake vs. `Receivable` lifecycle + separate `Dispute`), state machines, 7-step intake pipeline, PUG formulas, hybrid SQLite layout, and API surface.
+3. [03-prototype-scope-and-approach.md](docs/03-prototype-scope-and-approach.md) — Engineering brief, Build/Mock/Cut scope decisions, and architectural rules.
+4. [04-prototype-spec.md](docs/04-prototype-spec.md) — Domain entities, state machines, 7-step intake pipeline, PUG formulas, hybrid SQLite layout, and API surface.
 
 ---
 
