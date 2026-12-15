@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+from enum import Enum
+
+
+class Currency(str, Enum):
+    CHF = "CHF"
+    EUR = "EUR"
+
+
+class GoverningLaw(str, Enum):
+    CH = "CH"
+    DE = "DE"
+
+
+class PartyRole(str, Enum):
+    EXPORT_FACTOR = "EXPORT_FACTOR"
+    BUYER = "BUYER"
+    SELLER = "SELLER"
+
+
+class CddTier(str, Enum):
+    CORRESPONDENT = "CORRESPONDENT"
+    SOURCE_OF_FUNDS = "SOURCE_OF_FUNDS"
+    SANCTIONS_ONLY = "SANCTIONS_ONLY"
+
+
+class ComplianceStatus(str, Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    MANUAL_REVIEW = "MANUAL_REVIEW"
+    BLOCKED = "BLOCKED"
+
+
+class ExecutionForm(str, Enum):
+    WET_INK_VERIFIED = "WET_INK_VERIFIED"
+    ZERTES_QES = "ZERTES_QES"
+    ELECTRONIC = "ELECTRONIC"
+    NONE = "NONE"
+
+
+class AgreementStatus(str, Enum):
+    ACTIVE = "ACTIVE"
+    SUSPENDED = "SUSPENDED"
+
+
+class CreditLimitStatus(str, Enum):
+    REQUESTED = "REQUESTED"
+    ACTIVE = "ACTIVE"
+    REDUCED = "REDUCED"
+    SUSPENDED = "SUSPENDED"
+    REVOKED = "REVOKED"
+    EXPIRED = "EXPIRED"
+
+
+class InvoiceStatus(str, Enum):
+    SUBMITTED = "SUBMITTED"
+    KYT_REVIEW = "KYT_REVIEW"
+    REJECTED = "REJECTED"
+    FACTORED = "FACTORED"
+
+
+class ReceivableStatus(str, Enum):
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+    GUARANTEE_PAID = "GUARANTEE_PAID"
+    REASSIGNED = "REASSIGNED"
+
+
+class AgingStage(str, Enum):
+    CURRENT = "CURRENT"
+    OVERDUE = "OVERDUE"
+    FROZEN_DISPUTE = "FROZEN_DISPUTE"
+    PUG_ELIGIBLE = "PUG_ELIGIBLE"
+    TERMINAL = "TERMINAL"
+
+
+class CoverageStatus(str, Enum):
+    COVERED = "COVERED"
+    FROZEN_DISPUTE = "FROZEN_DISPUTE"
+    RELEASED = "RELEASED"
+
+
+class PaymentProgress(str, Enum):
+    UNPAID = "UNPAID"
+    PARTIAL = "PARTIAL"
+    FULL = "FULL"
+
+
+class NoaStatus(str, Enum):
+    SENT = "SENT"
+    ACKNOWLEDGED = "ACKNOWLEDGED"
+    BREACHED = "BREACHED"
+
+
+class NoaChannel(str, Enum):
+    PORTAL = "PORTAL"
+    EMAIL = "EMAIL"
+    REGISTERED_MAIL = "REGISTERED_MAIL"
+
+
+class CreditNoteReason(str, Enum):
+    RETURN = "RETURN"
+    REBATE = "REBATE"
+    PRICING_ERROR = "PRICING_ERROR"
+    DISPUTE_SETTLEMENT = "DISPUTE_SETTLEMENT"
+
+
+class DisputeCategory(str, Enum):
+    DAMAGED_GOODS = "DAMAGED_GOODS"
+    WRONG_QUANTITY = "WRONG_QUANTITY"
+    LATE_DELIVERY = "LATE_DELIVERY"
+    BILLING_ERROR = "BILLING_ERROR"
+    QUALITY = "QUALITY"
+
+
+class DisputeStatus(str, Enum):
+    OPEN = "OPEN"
+    RESOLVED_SELLER = "RESOLVED_SELLER"
+    RESOLVED_CREDIT_NOTE = "RESOLVED_CREDIT_NOTE"
+    REASSIGNED = "REASSIGNED"
+
+
+class AllocationType(str, Enum):
+    STANDARD = "STANDARD"
+    MISDIRECTED_OFFSET = "MISDIRECTED_OFFSET"
+
+
+class SettlementType(str, Enum):
+    COLLECTION_REMITTANCE = "COLLECTION_REMITTANCE"
+    PAYMENT_UNDER_GUARANTEE = "PAYMENT_UNDER_GUARANTEE"
+    MISDIRECTED_OFFSET = "MISDIRECTED_OFFSET"
+
+
+class SettlementStatus(str, Enum):
+    PENDING = "PENDING"
+    SETTLED = "SETTLED"
+
+
+class GateSeverity(str, Enum):
+    PASS = "PASS"
+    WARN = "WARN"
+    BLOCK = "BLOCK"
+
+
+class ActorRole(str, Enum):
+    CREDIT = "CREDIT"
+    COMPLIANCE = "COMPLIANCE"
+    LEGAL = "LEGAL"
+    OPS = "OPS"
+    SYSTEM = "SYSTEM"
+
+
+class DomainEventType(str, Enum):
+    INVOICE_FACTORED = "INVOICE_FACTORED"
+    RECEIVABLE_CREATED = "RECEIVABLE_CREATED"
+    CREDIT_NOTE_APPLIED = "CREDIT_NOTE_APPLIED"
+    PAYMENT_RECEIVED = "PAYMENT_RECEIVED"
+    PAYMENT_ALLOCATED = "PAYMENT_ALLOCATED"
+    MISDIRECTED_PAYMENT_RECORDED = "MISDIRECTED_PAYMENT_RECORDED"
+    REMITTANCE_SETTLED = "REMITTANCE_SETTLED"
+    PUG_EXECUTED = "PUG_EXECUTED"
+    RECEIVABLE_REASSIGNED = "RECEIVABLE_REASSIGNED"

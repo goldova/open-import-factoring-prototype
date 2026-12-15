@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Import Factoring Workflow Workbench (CH / DE)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased text-sm">
+  <!-- Top Bar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-[1600px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
+        <div>
+          <h1 class="font-semibold tracking-tight text-base">Helvetia Import Factor — Workflow Workbench</h1>
+          <p class="text-xs text-slate-400">Two-Factor Open Import Factoring · CH / DE Policy Engine · Fraud/KYT · 90d PUG</p>
+        </div>
+      </div>
+
+      <!-- Simulation Clock + Links -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-slate-800 border border-slate-700 rounded-md px-3 py-1.5 flex items-center gap-2">
+          <span class="text-xs text-slate-400 uppercase tracking-wider">Virtual Date</span>
+          <span class="font-mono font-semibold text-emerald-300">{{ today }}</span>
+        </div>
+        <form method="post" action="/ui/clock/advance" class="inline">
+          <input type="hidden" name="days" value="30" />
+          <button class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium">+30d</button>
+        </form>
+        <form method="post" action="/ui/clock/advance" class="inline">
+          <input type="hidden" name="days" value="90" />
+          <button class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium">+90d</button>
+        </form>
+        <form method="post" action="/ui/clock/advance" class="inline">
+          <input type="hidden" name="days" value="125" />
+          <button class="px-2.5 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-xs font-medium">+125d (PUG)</button>
+        </form>
+        <a href="/docs" target="_blank" class="ml-2 px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-medium">OpenAPI /docs ↗</a>
+      </div>
+    </div>
+
+    <!-- 1-Click Scenario Bar -->
+    <div class="bg-slate-950/60 border-t border-slate-800">
+      <div class="max-w-[1600px] mx-auto px-5 py-2 flex flex-wrap items-center gap-2">
+        <span class="text-xs text-slate-400 mr-1 font-medium">Demo Scenarios:</span>
+        {% for key, meta in scenarios.items() %}
+        <form method="post" action="/ui/scenarios/{{ key }}" class="inline">
+          <button title="{{ meta.summary }}"
+            class="px-2.5 py-1 rounded text-xs transition {% if active_scenario == key %}bg-emerald-600 text-white font-semibold{% else %}bg-slate-800 text-slate-300 hover:bg-slate-700{% endif %}">
+            {{ meta.title }}
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-5 py-5 space-y-5">
+    <!-- Flash Banner -->
+    {% if flash %}
+    <div class="px-4 py-2.5 rounded-md border text-xs font-medium flex justify-between items-center
+      {% if flash_kind == 'err' %}bg-red-50 border-red-200 text-red-800
+      {% elif flash_kind == 'ok' %}bg-emerald-50 border-emerald-200 text-emerald-800
+      {% else %}bg-blue-50 border-blue-200 text-blue-800{% endif %}">
+      <span>{{ flash }}</span>
+      <a href="/" class="underline opacity-70 hover:opacity-100">dismiss</a>
+    </div>
+    {% endif %}
+
+    <!-- Active Scenario Note + KPI Strip -->
+    <div class="grid grid-cols-1 lg:grid-cols-6 gap-3">
+      <div class="lg:col-span-2 bg-white border border-slate-200 rounded-lg p-3.5">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Scenario</div>
+        <div class="font-semibold text-slate-900 mt-0.5">{{ scenarios[active_scenario].title }}</div>
+        <p class="text-xs text-slate-600 mt-1">{{ scenarios[active_scenario].summary }}</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-lg p-3.5">
+        <div class="text-xs text-slate-500">Invoices (Intake)</div>
+        <div class="text-2xl font-semibold mt-1">{{ stats.invoices_total }}</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-lg p-3.5">
+        <div class="text-xs text-slate-500">KYT Review Queue</div>
+        <div class="text-2xl font-semibold mt-1 {% if stats.kyt_pending > 0 %}text-amber-600{% endif %}">{{ stats.kyt_pending }}</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-lg p-3.5">
+        <div class="text-xs text-slate-500">Open Receivables / PUG Ready</div>
+        <div class="text-2xl font-semibold mt-1">
+          {{ stats.receivables_open }} <span class="text-sm font-normal text-slate-400">/</span>
+          <span class="{% if stats.pug_ready > 0 %}text-rose-600{% else %}text-slate-500{% endif %}">{{ stats.pug_ready }}</span>
+        </div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-lg p-3.5">
+        <div class="text-xs text-slate-500">Domain Events (v2 GL Hook)</div>
+        <div class="text-2xl font-semibold mt-1 text-indigo-700">{{ stats.events_count }}</div>
+      </div>
+    </div>
+
+    <!-- Split Screen: Business Workflow (Left) + Under the Hood Inspector (Right) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div class="xl:col-span-8 space-y-5">
+
+        <!-- 1. INVOICES (INTAKE & KYT QUEUE) -->
+        <section class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+            <div>
+              <h2 class="font-semibold text-slate-900">1. Invoices — Intake, Legal Policy &amp; Fraud/KYT Gate</h2>
+              <p class="text-xs text-slate-500">Immutable intake record. Passes all 7 gates → spawns Receivable + NOA.</p>
+            </div>
+            <details class="relative">
+              <summary class="cursor-pointer list-none px-3 py-1.5 rounded bg-slate-900 text-white text-xs font-medium hover:bg-slate-800">+ Submit Invoice</summary>
+              <div class="absolute right-0 mt-2 w-96 bg-white border border-slate-300 shadow-xl rounded-lg p-4 z-20">
+                <form method="post" action="/ui/invoices/submit" class="space-y-2.5 text-xs">
+                  <div class="font-semibold text-slate-800">Submit Cross-Border Invoice</div>
+                  <div>
+                    <label class="block text-slate-500">Agreement</label>
+                    <select name="agreement_id" class="w-full border rounded px-2 py-1 mt-0.5">
+                      {% for a in agreements %}
+                      <option value="{{ a.id }}">{{ a.id }} ({{ a.currency.value }} · master={{ a.master_assignment_form.value }})</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-slate-500">Seller</label>
+                      <select name="seller_id" class="w-full border rounded px-2 py-1 mt-0.5">
+                        {% for p in parties if p.role.value == 'SELLER' %}
+                        <option value="{{ p.id }}">{{ p.legal_name }} ({{ p.country }})</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-slate-500">Buyer</label>
+                      <select name="buyer_id" class="w-full border rounded px-2 py-1 mt-0.5">
+                        {% for p in parties if p.role.value == 'BUYER' %}
+                        <option value="{{ p.id }}">{{ p.legal_name }} ({{ p.country }})</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-slate-500">Invoice #</label>
+                      <input name="invoice_number" required value="INV-LIVE-01" class="w-full border rounded px-2 py-1 mt-0.5" />
+                    </div>
+                    <div>
+                      <label class="block text-slate-500">Amount</label>
+                      <input name="face_amount" required value="50000.00" class="w-full border rounded px-2 py-1 mt-0.5" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block text-slate-500">Law</label>
+                      <select name="governing_law" class="w-full border rounded px-2 py-1 mt-0.5">
+                        <option value="CH">CH</option>
+                        <option value="DE">DE</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-slate-500">Form</label>
+                      <select name="execution_form" class="w-full border rounded px-2 py-1 mt-0.5">
+                        <option value="ZERTES_QES">ZERTES_QES</option>
+                        <option value="ELECTRONIC">ELECTRONIC</option>
+                        <option value="WET_INK_VERIFIED">WET_INK</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-slate-500">Tenor (d)</label>
+                      <input name="due_days" type="number" value="30" class="w-full border rounded px-2 py-1 mt-0.5" />
+                    </div>
+                  </div>
+                  <div class="flex gap-4 pt-1">
+                    <label class="flex items-center gap-1"><input type="checkbox" name="anti_assignment" value="true" /> Anti-assignment</label>
+                    <label class="flex items-center gap-1"><input type="checkbox" name="buyer_waiver" value="true" /> Buyer waiver</label>
+                  </div>
+                  <button class="w-full py-1.5 rounded bg-slate-900 text-white font-medium hover:bg-slate-800">Run 7-Step Intake Gate</button>
+                </form>
+              </div>
+            </details>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2">Invoice</th>
+                  <th class="px-3 py-2">Law / Form</th>
+                  <th class="px-3 py-2">Amount</th>
+                  <th class="px-3 py-2">Status</th>
+                  <th class="px-3 py-2">Gate Findings</th>
+                  <th class="px-4 py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                {% for inv in invoices %}
+                <tr class="hover:bg-slate-50 {% if inspect_id == inv.id %}bg-indigo-50/50{% endif %}">
+                  <td class="px-4 py-2.5">
+                    <div class="font-semibold font-mono">{{ inv.invoice_number }}</div>
+                    <div class="text-[11px] text-slate-500">{{ party_map[inv.seller_id].legal_name }} → {{ party_map[inv.buyer_id].legal_name }}</div>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono font-semibold">{{ inv.governing_law.value }}</span>
+                    <div class="text-[11px] text-slate-500 mt-0.5">{{ inv.execution_form.value }}</div>
+                  </td>
+                  <td class="px-3 py-2.5 font-mono font-medium">{{ inv.currency.value }} {{ inv.face_amount }}</td>
+                  <td class="px-3 py-2.5">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold
+                      {% if inv.status.value == 'FACTORED' %}bg-emerald-100 text-emerald-800
+                      {% elif inv.status.value == 'KYT_REVIEW' %}bg-amber-100 text-amber-800
+                      {% else %}bg-rose-100 text-rose-800{% endif %}">
+                      {{ inv.status.value }}
+                    </span>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <div class="flex flex-wrap gap-1">
+                      {% for f in inv.kyt_findings if f.severity.value != 'PASS' %}
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-mono
+                        {% if f.severity.value == 'BLOCK' %}bg-rose-50 text-rose-700 border border-rose-200
+                        {% else %}bg-amber-50 text-amber-700 border border-amber-200{% endif %}">
+                        {{ f.rule_code }}
+                      </span>
+                      {% endfor %}
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+                    {% if inv.status.value == 'KYT_REVIEW' %}
+                    <form method="post" action="/ui/invoices/{{ inv.id }}/kyt" class="inline">
+                      <input type="hidden" name="approve" value="true" />
+                      <input type="hidden" name="internal_note" value="Compliance cleared after manual doc verification" />
+                      <button class="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] hover:bg-emerald-500">Approve KYT</button>
+                    </form>
+                    <form method="post" action="/ui/invoices/{{ inv.id }}/kyt" class="inline">
+                      <input type="hidden" name="approve" value="false" />
+                      <input type="hidden" name="internal_note" value="Suspected phantom cargo / MROS SAR #2026-14 drafted" />
+                      <button class="px-2 py-1 rounded bg-rose-600 text-white text-[11px] hover:bg-rose-500">Reject (SAR)</button>
+                    </form>
+                    {% endif %}
+                    <a href="/?inspect_kind=invoice&inspect_id={{ inv.id }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 text-[11px] font-medium">Inspect</a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 2. RECEIVABLES (LIFECYCLE, DISPUTES, COLLECTIONS, 90d PUG) -->
+        <section class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/70">
+            <h2 class="font-semibold text-slate-900">2. Receivables — Collections, Disputes &amp; 90-Day PUG</h2>
+            <p class="text-xs text-slate-500">Stored status (OPEN / CLOSED / GUARANTEE_PAID / REASSIGNED) + derived aging, cover &amp; PUG eligibility.</p>
+          </div>
+          <div class="divide-y divide-slate-200">
+            {% for row in receivable_rows %}
+            {% set r = row.r %}
+            <div class="p-4 space-y-2.5 {% if inspect_id == r.id %}bg-indigo-50/40{% endif %}">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono font-semibold text-slate-900">{{ r.id }}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[11px]">{{ r.governing_law.value }}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold
+                      {% if r.status.value == 'OPEN' %}bg-blue-100 text-blue-800
+                      {% elif r.status.value == 'CLOSED' %}bg-emerald-100 text-emerald-800
+                      {% elif r.status.value == 'GUARANTEE_PAID' %}bg-purple-100 text-purple-800
+                      {% else %}bg-slate-200 text-slate-700{% endif %}">
+                      {{ r.status.value }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded text-[11px] font-medium
+                      {% if row.aging_stage == 'PUG_ELIGIBLE' %}bg-rose-100 text-rose-800 font-semibold
+                      {% elif row.aging_stage == 'FROZEN_DISPUTE' %}bg-amber-100 text-amber-800
+                      {% elif row.aging_stage == 'OVERDUE' %}bg-orange-100 text-orange-800
+                      {% else %}bg-slate-100 text-slate-600{% endif %}">
+                      Stage: {{ row.aging_stage }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-700">
+                      Cover: {{ row.coverage_status }}
+                    </span>
+                    {% if row.noa %}
+                    <span class="px-2 py-0.5 rounded text-[11px]
+                      {% if row.noa.status.value == 'BREACHED' %}bg-rose-100 text-rose-800 font-semibold
+                      {% elif row.noa.status.value == 'ACKNOWLEDGED' %}bg-emerald-50 text-emerald-700
+                      {% else %}bg-slate-100 text-slate-600{% endif %}">
+                      NOA: {{ row.noa.status.value }}
+                    </span>
+                    {% endif %}
+                  </div>
+                  <div class="text-xs text-slate-600 mt-1">
+                    {{ row.seller_name }} → <strong>{{ row.buyer_name }}</strong> · Due <span class="font-mono">{{ r.due_date }}</span>
+                    · Undisputed overdue: <span class="font-mono font-semibold">{{ row.undisputed_days }}d</span>
+                    {% if r.dispute_paused_days > 0 %}(paused {{ r.dispute_paused_days }}d){% endif %}
+                  </div>
+                </div>
+
+                <div class="text-right">
+                  <div class="font-mono text-sm font-semibold">{{ r.currency.value }} {{ r.open_balance }} <span class="text-xs font-normal text-slate-400">open / {{ r.original_amount }}</span></div>
+                  <div class="text-[11px] text-slate-500">Collected {{ r.collected_amount }} · Diluted {{ r.diluted_amount }} ({{ row.payment_progress }})</div>
+                </div>
+              </div>
+
+              <!-- Action Bar -->
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <a href="/?inspect_kind=receivable&inspect_id={{ r.id }}" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium">Inspect</a>
+
+                {% if r.status.value == 'OPEN' %}
+                  {% if row.noa and row.noa.status.value == 'SENT' %}
+                  <form method="post" action="/ui/receivables/{{ r.id }}/noa-ack" class="inline">
+                    <button class="px-2.5 py-1 rounded bg-slate-800 text-white text-xs hover:bg-slate-700">Ack NOA</button>
+                  </form>
+                  {% endif %}
+
+                  <form method="post" action="/ui/receivables/{{ r.id }}/pay" class="inline-flex items-center gap-1">
+                    <input name="amount" value="{{ r.open_balance }}" class="w-24 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-mono" />
+                    <button class="px-2.5 py-1 rounded bg-emerald-600 text-white text-xs hover:bg-emerald-500">Allocate Wire</button>
+                  </form>
+
+                  {% if row.noa and row.noa.status.value == 'BREACHED' %}
+                  <form method="post" action="/ui/receivables/{{ r.id }}/pay" class="inline">
+                    <input type="hidden" name="amount" value="{{ r.open_balance }}" />
+                    <input type="hidden" name="force_ef_offset" value="true" />
+                    <button class="px-2.5 py-1 rounded bg-amber-600 text-white text-xs hover:bg-amber-500">Elect EF Offset</button>
+                  </form>
+                  {% endif %}
+
+                  <form method="post" action="/ui/receivables/{{ r.id }}/credit-note" class="inline-flex items-center gap-1">
+                    <input type="hidden" name="credit_note_number" value="CN-{{ r.id[-4:] }}-{{ stats.events_count }}" />
+                    <input name="amount" value="5000.00" class="w-20 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-mono" />
+                    <button class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs">Credit Note</button>
+                  </form>
+
+                  {% if row.open_dispute %}
+                  <form method="post" action="/ui/disputes/{{ row.open_dispute.id }}/resolve" class="inline">
+                    <input type="hidden" name="resolution" value="RESOLVED_SELLER" />
+                    <button class="px-2.5 py-1 rounded bg-indigo-600 text-white text-xs hover:bg-indigo-500">Resolve Dispute (Seller Wins)</button>
+                  </form>
+                  <form method="post" action="/ui/disputes/{{ row.open_dispute.id }}/resolve" class="inline">
+                    <input type="hidden" name="resolution" value="REASSIGNED" />
+                    <button class="px-2 py-1 rounded bg-slate-600 text-white text-xs hover:bg-slate-500">Reassign to EF</button>
+                  </form>
+                  {% else %}
+                  <form method="post" action="/ui/receivables/{{ r.id }}/dispute" class="inline">
+                    <button class="px-2 py-1 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs hover:bg-amber-200">Open Dispute</button>
+                  </form>
+                  {% endif %}
+
+                  <form method="post" action="/ui/receivables/{{ r.id }}/pug" class="inline">
+                    <button class="px-2.5 py-1 rounded text-xs font-semibold
+                      {% if row.pug_eligible %}bg-rose-600 text-white hover:bg-rose-500{% else %}bg-slate-100 text-slate-400 border border-slate-200{% endif %}"
+                      title="{{ row.pug_reasons | join('; ') }}">
+                      Execute 90d PUG
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </section>
+
+        <!-- 3. CREDIT LIMITS & SETTLEMENTS -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <section class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 font-semibold text-slate-900">3. Credit Limits (Non-Retroactive)</div>
+            <div class="divide-y divide-slate-100 text-xs">
+              {% for lim in limits %}
+              <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-semibold">{{ party_map[lim.buyer_id].legal_name }}</div>
+                  <div class="text-[11px] text-slate-500 font-mono">
+                    Used {{ lim.utilized_amount }} / {{ lim.approved_amount }} {{ lim.currency.value }} (Avail: {{ lim.available_amount }})
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold
+                    {% if lim.status.value == 'ACTIVE' %}bg-emerald-100 text-emerald-800
+                    {% elif lim.status.value == 'REVOKED' %}bg-rose-100 text-rose-800
+                    {% else %}bg-slate-100 text-slate-700{% endif %}">
+                    {{ lim.status.value }}
+                  </span>
+                  {% if lim.status.value in ['ACTIVE', 'REDUCED'] %}
+                  <form method="post" action="/ui/limits/{{ lim.id }}/revoke" class="inline">
+                    <button class="px-2 py-0.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 text-[11px]">Revoke</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </section>
+
+          <section class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 font-semibold text-slate-900">4. Settlements (Signed Net → EF)</div>
+            <div class="divide-y divide-slate-100 text-xs">
+              {% if not settlements %}
+              <div class="px-4 py-4 text-slate-400">No settlements created yet.</div>
+              {% endif %}
+              {% for stl in settlements %}
+              <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-semibold font-mono">{{ stl.settlement_type.value }}</div>
+                  <div class="text-[11px] text-slate-500 font-mono">
+                    Gross {{ stl.gross_amount }} · Fee {{ stl.commission_amount }} · <strong>Net {{ stl.net_amount }} {{ stl.currency.value }}</strong>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold
+                    {% if stl.status.value == 'SETTLED' %}bg-emerald-100 text-emerald-800{% else %}bg-amber-100 text-amber-800{% endif %}">
+                    {{ stl.status.value }}
+                  </span>
+                  {% if stl.status.value == 'PENDING' %}
+                  <form method="post" action="/ui/settlements/{{ stl.id }}/settle" class="inline">
+                    <button class="px-2 py-0.5 rounded bg-slate-900 text-white hover:bg-slate-700 text-[11px]">Settle</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: UNDER THE HOOD ARCHITECTURE INSPECTOR -->
+      <aside class="xl:col-span-4 bg-slate-900 text-slate-100 rounded-lg border border-slate-800 overflow-hidden sticky top-4">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h2 class="font-semibold text-sm text-white">Under the Hood — Inspector</h2>
+            <p class="text-[11px] text-slate-400">Policy evaluated · Gate trace · v2 GL DomainEvents</p>
+          </div>
+          {% if inspect_kind == 'invoice' and inspect_id %}
+          <div class="flex rounded overflow-hidden border border-slate-700 text-[11px]">
+            <a href="/?inspect_kind=invoice&inspect_id={{ inspect_id }}&external_view=false"
+               class="px-2 py-1 {% if not external_view %}bg-indigo-600 text-white{% else %}bg-slate-800 text-slate-300{% endif %}">Internal</a>
+            <a href="/?inspect_kind=invoice&inspect_id={{ inspect_id }}&external_view=true"
+               class="px-2 py-1 {% if external_view %}bg-amber-600 text-white{% else %}bg-slate-800 text-slate-300{% endif %}">External (Masked)</a>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="p-4 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+          {% if inspector_payload %}
+            <!-- Policy Applied -->
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Jurisdiction Policy Applied</div>
+              <div class="bg-slate-950 border border-slate-800 rounded p-2.5 font-mono text-[11px] space-y-1">
+                <div><span class="text-slate-400">Law:</span> {{ inspector_payload.policy_applied.governing_law }} ({{ inspector_payload.policy_applied.legal_basis }})</div>
+                <div><span class="text-slate-400">Forms:</span> {{ inspector_payload.policy_applied.required_execution_forms | join(', ') }}</div>
+                <div><span class="text-slate-400">Regime:</span> {{ inspector_payload.policy_applied.supervisory_regime }} · {{ inspector_payload.policy_applied.retention_years }}y · SAR: {{ inspector_payload.policy_applied.sar_authority }}</div>
+              </div>
+            </div>
+
+            {% if inspect_kind == 'invoice' %}
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">
+                Gate Findings {% if external_view %}<span class="text-amber-400">(No Tipping-Off Active)</span>{% endif %}
+              </div>
+              <div class="space-y-1.5">
+                {% for f in inspector_payload.gate_findings %}
+                <div class="bg-slate-950 border border-slate-800 rounded p-2">
+                  <div class="flex justify-between font-mono text-[11px]">
+                    <span class="font-semibold">{{ f.rule_code }}</span>
+                    <span class="{% if f.severity == 'PASS' %}text-emerald-400{% elif f.severity == 'WARN' %}text-amber-400{% else %}text-rose-400{% endif %}">{{ f.severity }}</span>
+                  </div>
+                  <div class="text-slate-300 mt-0.5">{{ f.message }}</div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            {% if inspect_kind == 'receivable' %}
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Derived Risk &amp; PUG Check ({{ inspector_payload.as_of_date }})</div>
+              <div class="bg-slate-950 border border-slate-800 rounded p-2.5 font-mono text-[11px] space-y-1">
+                <div><span class="text-slate-400">Stage:</span> {{ inspector_payload.derived.aging_stage }} · <span class="text-slate-400">Cover:</span> {{ inspector_payload.derived.coverage_status }}</div>
+                <div><span class="text-slate-400">Undisputed Overdue:</span> {{ inspector_payload.derived.undisputed_days_past_due }}d</div>
+                <div><span class="text-slate-400">PUG Eligible:</span>
+                  <span class="{% if inspector_payload.derived.pug_eligible %}text-emerald-400 font-bold{% else %}text-rose-400{% endif %}">{{ inspector_payload.derived.pug_eligible }}</span>
+                </div>
+                {% for reason in inspector_payload.derived.pug_blocking_reasons %}
+                <div class="text-rose-300">• {{ reason }}</div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Emitted Domain Events (v2 GL Contract)</div>
+              {% if not inspector_payload.domain_events %}
+              <div class="text-slate-500 italic">No financial domain events emitted (blocked / pending review).</div>
+              {% endif %}
+              <div class="space-y-1.5">
+                {% for e in inspector_payload.domain_events %}
+                <div class="bg-slate-950 border border-slate-800 rounded p-2 font-mono text-[11px]">
+                  <div class="text-indigo-300 font-semibold">#{{ e.seq }} {{ e.event_type }}</div>
+                  <pre class="text-[10px] text-slate-300 whitespace-pre-wrap mt-1">{{ e.payload | tojson(indent=2) }}</pre>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            {% if not external_view %}
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Audit Trail ({{ inspector_payload.audit_events | length }})</div>
+              <div class="space-y-1">
+                {% for a in inspector_payload.audit_events %}
+                <div class="bg-slate-950 border border-slate-800 rounded px-2 py-1.5 font-mono text-[10px] text-slate-300">
+                  <span class="text-emerald-400">[{{ a.actor_role }}]</span> {{ a.action }}
+                  {% if a.to_state %}<span class="text-slate-400">({{ a.from_state or '∅' }} → {{ a.to_state }})</span>{% endif %}
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+          {% else %}
+            <div class="text-slate-400 space-y-2">
+              <p>Click <strong>Inspect</strong> on any Invoice or Receivable to view its governing-law policy, deterministic gate trace, derived PUG check, and emitted <code class="text-indigo-300">DomainEvent</code> stream.</p>
+              <div class="pt-2 border-t border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Recent Global Domain Events</div>
+                <div class="space-y-1.5">
+                  {% for seq, evt in domain_events[:8] %}
+                  <div class="bg-slate-950 border border-slate-800 rounded p-2 font-mono text-[11px]">
+                    <span class="text-indigo-300">#{{ seq }} {{ evt.event_type.value }}</span>
+                    <div class="text-[10px] text-slate-400">{{ evt.entity_type }} {{ evt.entity_id }}</div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
