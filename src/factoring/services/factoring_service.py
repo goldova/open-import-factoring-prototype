@@ -1132,8 +1132,10 @@ class FactoringService:
     def inspect_invoice(self, invoice_id: str, external_view: bool = False) -> Dict[str, Any]:
         invoice = self._require_invoice(invoice_id)
         policy = get_policy(invoice.governing_law)
+        severity_rank = {GateSeverity.BLOCK: 0, GateSeverity.WARN: 1, GateSeverity.PASS: 2}
+        ordered_findings = sorted(invoice.kyt_findings, key=lambda f: severity_rank[f.severity])
         findings = []
-        for f in invoice.kyt_findings:
+        for f in ordered_findings:
             msg = f.external_safe_message if (external_view and f.external_safe_message) else f.message
             findings.append({"rule_code": f.rule_code, "severity": f.severity.value, "message": msg})
         receivables = self.repo.list_receivables_by_invoice(invoice.id)

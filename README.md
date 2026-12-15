@@ -6,10 +6,10 @@
 
 ## Workbench Preview
 
-**1. Dispute Freeze vs. 90-Day Payment Under Guarantee (PUG) + Simulation Clock**  
-Advancing the virtual clock `+125d` makes the undisputed receivable `PUG_ELIGIBLE` (despite a non-retroactive credit limit revocation), while the disputed receivable remains `FROZEN_DISPUTE`. The right-hand Inspector surfaces the `CH` policy, derived PUG checks, and emitted v2 GL `DomainEvent` payloads.
+**1. Swiss Legal Gate & End-to-End Corridor (`CH`)**  
+The same invoice (`CH-2026-001`) is `REJECTED` as a plain electronic upload (missing ZertES QES written form and buyer waiver under Swiss CO Art. 164–167), then `FACTORED` once resubmitted with ZertES QES + waiver — flowing cleanly into an open Receivable, Credit Limit utilization, and a net Collection Remittance settlement.
 
-![Dispute Freeze vs 90-Day PUG Workbench](docs/screenshots/workbench-pug-vs-dispute.png)
+![Swiss Legal Gate and End-to-End Flow](docs/screenshots/workbench-ch-corridor.png)
 
 **2. Trade Fraud / KYT Review + External No-Tipping-Off Masking**  
 An invoice with a Bill of Lading weight mismatch (`>5%`) and offshore shell jurisdiction routes to Compliance review and binds zero credit exposure. Toggling the Inspector to **External (Masked)** hides internal AML/MROS SAR rationales to enforce anti-tipping-off controls.
